@@ -1,0 +1,43 @@
+name: Build Shorhoud E APK
+
+on:
+  workflow_dispatch:
+  push:
+    branches:
+      - main
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+
+      - name: Extract project
+        run: |
+          mkdir -p project
+          for zip in Shorhoud-E-Android-Project*.zip; do
+            [ -f "$zip" ] || continue
+            unzip -o "$zip" -d "project/$(basename "$zip" .zip)"
+          done
+
+      - name: Build APK
+        run: |
+          GRADLEW=$(find project -type f -name gradlew | head -n 1)
+          if [ -z "$GRADLEW" ]; then
+            echo "gradlew not found"
+            exit 1
+          fi
+          cd "$(dirname "$GRADLEW")"
+          chmod +x gradlew
+          ./gradlew assembleDebug
+
+      - name: Upload APK
+        uses: actions/upload-artifact@v4
+        with:
+          name: Shorhoud-E-APK
+          path: project/**/app/build/outputs/apk/debug/*.apk
