@@ -21,28 +21,24 @@ jobs:
           distribution: temurin
           java-version: '17'
 
+      - name: Setup Gradle
+        uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: '8.7'
+
       - name: Extract project
         run: |
           mkdir -p project
           unzip -o Shorhoud-E-Android-Project-1.zip -d project
 
-      - name: Find and build APK
+      - name: Build APK
         run: |
-          GRADLEW=$(find project -type f -name gradlew | head -n 1)
-
-          if [ -z "$GRADLEW" ]; then
-            echo "ERROR: gradlew not found in project ZIP"
-            find project -maxdepth 4 -type f | head -n 100
-            exit 1
-          fi
-
-          cd "$(dirname "$GRADLEW")"
-          chmod +x gradlew
-          ./gradlew assembleDebug
+          cd project
+          gradle assembleDebug
 
       - name: Upload APK
         uses: actions/upload-artifact@v4
         with:
           name: Shorhoud-E-APK
-          path: project/**/app/build/outputs/apk/debug/*.apk
+          path: project/app/build/outputs/apk/debug/*.apk
           if-no-files-found: error
