@@ -28,17 +28,58 @@ jobs:
 
       - name: Extract project
         run: |
-          mkdir -p project
-          unzip -o Shorhoud-E-Android-Project-1.zip -d project
+          mkdir -p extracted
+          unzip -o Shorhoud-E-Android-Project-1.zip -d extracted
+
+      - name: Prepare app icon
+        run: |
+          python3 -m pip install pillow
+          curl -fL "https://raw.githubusercontent.com/780261853abrahym-art/SHORHOUD-E/main/file_0000000094548208b8ed6c3c02a1bd22.png" -o /tmp/shorhoud.png
+          python3 - <<'PY'
+          from pathlib import Path
+          from PIL import Image
+          import xml.etree.ElementTree as ET
+
+          manifests = list(Path("extracted").rglob("AndroidManifest.xml"))
+          if not manifests:
+              raise SystemExit("AndroidManifest.xml not found")
+
+          manifest = manifests[0]
+          project = manifest.parents[3]
+          image = Image.open("/tmp/shorhoud.png").convert("RGB")
+          side = min(image.size)
+          left = (image.width - side) // 2
+          top = (image.height - side) // 2
+          image = image.crop((left, top, left + side, top + side))
+          image = image.resize((512, 512))
+
+          res = manifest.parent / "res" / "drawable-nodpi"
+          res.mkdir(parents=True, exist_ok=True)
+          image.save(res / "shorhoud_icon.png")
+
+          ns = "http://schemas.android.com/apk/res/android"
+          ET.register_namespace("android", ns)
+          tree = ET.parse(manifest)
+          app = tree.getroot().find("application")
+          if app is None:
+              raise SystemExit("application tag not found")
+
+          app.set("{" + ns + "}icon", "@drawable/shorhoud_icon")
+          app.set("{" + ns + "}roundIcon", "@drawable/shorhoud_icon")
+          tree.write(manifest, encoding="utf-8", xml_declaration=True)
+
+          print("Icon added successfully")
+          PY
 
       - name: Build APK
         run: |
-          cd project
-          gradle assembleDebug
+          PROJECT_DIR=$(find extracted -name settings.gradle -printf '%h\n' | head -n 1)
+          test -n "$PROJECT_DIR"
+          gradle -p "$PROJECT_DIR" assembleDebug
 
       - name: Upload APK
         uses: actions/upload-artifact@v4
         with:
           name: Shorhoud-E-APK
-          path: project/app/build/outputs/apk/debug/*.apk
+          path: extracted/**/build/outputs/apk/debug/*.apk
           if-no-files-found: error
