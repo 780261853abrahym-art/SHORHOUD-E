@@ -1,3 +1,4 @@
+
 name: Build Shorhoud E APK
 
 on:
@@ -20,29 +21,29 @@ jobs:
           distribution: temurin
           java-version: '17'
 
+      - name: Setup Gradle
+        uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: '8.7'
+
       - name: Extract updated project
         run: |
           mkdir -p project
-          if [ ! -f "Shorhoud-E-Updated.zip" ]; then
-            echo "Updated ZIP file not found"
-            exit 1
-          fi
           unzip -o Shorhoud-E-Updated.zip -d project
 
       - name: Find Gradle project
         run: |
-          GRADLEW=$(find project -type f -name gradlew | head -n 1)
-          if [ -z "$GRADLEW" ]; then
-            echo "gradlew not found"
+          SETTINGS=$(find project -type f \( -name settings.gradle -o -name settings.gradle.kts \) | head -n 1)
+          if [ -z "$SETTINGS" ]; then
+            echo "Gradle settings file not found"
             exit 1
           fi
-          echo "GRADLEW=$GRADLEW" >> $GITHUB_ENV
+          PROJECT_DIR=$(dirname "$SETTINGS")
+          echo "PROJECT_DIR=$PROJECT_DIR" >> $GITHUB_ENV
 
       - name: Build APK
         run: |
-          cd "$(dirname "$GRADLEW")"
-          chmod +x gradlew
-          ./gradlew assembleDebug
+          gradle -p "$PROJECT_DIR" assembleDebug
 
       - name: Upload APK
         uses: actions/upload-artifact@v4
