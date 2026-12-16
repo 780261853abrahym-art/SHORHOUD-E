@@ -1,4 +1,3 @@
-
 name: Build Shorhoud E APK
 
 on:
@@ -21,65 +20,33 @@ jobs:
           distribution: temurin
           java-version: '17'
 
-      - name: Setup Gradle
-        uses: gradle/actions/setup-gradle@v4
-        with:
-          gradle-version: '8.7'
-
-      - name: Extract project
+      - name: Extract updated project
         run: |
-          mkdir -p extracted
-          unzip -o Shorhoud-E-Android-Project-1.zip -d extracted
+          mkdir -p project
+          if [ ! -f "Shorhoud-E-Updated.zip" ]; then
+            echo "Updated ZIP file not found"
+            exit 1
+          fi
+          unzip -o Shorhoud-E-Updated.zip -d project
 
-      - name: Prepare app icon
+      - name: Find Gradle project
         run: |
-          python3 -m pip install pillow
-          curl -fL "https://raw.githubusercontent.com/780261853abrahym-art/SHORHOUD-E/main/file_0000000094548208b8ed6c3c02a1bd22.png" -o /tmp/shorhoud.png
-          python3 - <<'PY'
-          from pathlib import Path
-          from PIL import Image
-          import xml.etree.ElementTree as ET
-
-          manifests = list(Path("extracted").rglob("AndroidManifest.xml"))
-          if not manifests:
-              raise SystemExit("AndroidManifest.xml not found")
-
-          manifest = manifests[0]
-          project = manifest.parents[3]
-          image = Image.open("/tmp/shorhoud.png").convert("RGB")
-          side = min(image.size)
-          left = (image.width - side) // 2
-          top = (image.height - side) // 2
-          image = image.crop((left, top, left + side, top + side))
-          image = image.resize((512, 512))
-
-          res = manifest.parent / "res" / "drawable-nodpi"
-          res.mkdir(parents=True, exist_ok=True)
-          image.save(res / "shorhoud_icon.png")
-
-          ns = "http://schemas.android.com/apk/res/android"
-          ET.register_namespace("android", ns)
-          tree = ET.parse(manifest)
-          app = tree.getroot().find("application")
-          if app is None:
-              raise SystemExit("application tag not found")
-
-          app.set("{" + ns + "}icon", "@drawable/shorhoud_icon")
-          app.set("{" + ns + "}roundIcon", "@drawable/shorhoud_icon")
-          tree.write(manifest, encoding="utf-8", xml_declaration=True)
-
-          print("Icon added successfully")
-          PY
+          GRADLEW=$(find project -type f -name gradlew | head -n 1)
+          if [ -z "$GRADLEW" ]; then
+            echo "gradlew not found"
+            exit 1
+          fi
+          echo "GRADLEW=$GRADLEW" >> $GITHUB_ENV
 
       - name: Build APK
         run: |
-          PROJECT_DIR=$(find extracted -name settings.gradle -printf '%h\n' | head -n 1)
-          test -n "$PROJECT_DIR"
-          gradle -p "$PROJECT_DIR" assembleDebug
+          cd "$(dirname "$GRADLEW")"
+          chmod +x gradlew
+          ./gradlew assembleDebug
 
       - name: Upload APK
         uses: actions/upload-artifact@v4
         with:
           name: Shorhoud-E-APK
-          path: extracted/**/build/outputs/apk/debug/*.apk
+          path: project/**/build/outputs/apk/debug/*.apk
           if-no-files-found: error
