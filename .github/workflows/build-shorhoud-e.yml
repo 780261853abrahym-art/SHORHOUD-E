@@ -26,6 +26,13 @@ jobs:
         with:
           gradle-version: '8.7'
 
+      - name: Check updated project ZIP
+        run: |
+          if [ ! -f "Shorhoud-E-Updated.zip" ]; then
+            echo "ERROR: Shorhoud-E-Updated.zip not found"
+            exit 1
+          fi
+
       - name: Extract updated project
         run: |
           mkdir -p project
@@ -34,16 +41,31 @@ jobs:
       - name: Find Gradle project
         run: |
           SETTINGS=$(find project -type f \( -name settings.gradle -o -name settings.gradle.kts \) | head -n 1)
+
           if [ -z "$SETTINGS" ]; then
-            echo "Gradle settings file not found"
+            echo "ERROR: Gradle settings file not found"
+            find project -maxdepth 4 -type f
             exit 1
           fi
+
           PROJECT_DIR=$(dirname "$SETTINGS")
-          echo "PROJECT_DIR=$PROJECT_DIR" >> $GITHUB_ENV
+          echo "PROJECT_DIR=$PROJECT_DIR" >> "$GITHUB_ENV"
+          echo "Found project: $PROJECT_DIR"
 
       - name: Build APK
         run: |
           gradle -p "$PROJECT_DIR" assembleDebug
+
+      - name: Verify APK
+        run: |
+          APK=$(find project -type f -name "*.apk" | head -n 1)
+
+          if [ -z "$APK" ]; then
+            echo "ERROR: APK was not created"
+            exit 1
+          fi
+
+          echo "APK created: $APK"
 
       - name: Upload APK
         uses: actions/upload-artifact@v4
